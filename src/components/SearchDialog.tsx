@@ -17,9 +17,10 @@ import {
   SearchX,
   X,
 } from 'lucide-react';
-import type { Entry } from '../lib/types.ts';
+import type { Entry, SearchIndex } from '../lib/types.ts';
 import type { Translate } from '../lib/i18n.ts';
 import { formatSize, resourceUrl, selectEntries } from '../lib/catalog.ts';
+import { loadSearchIndex } from '../lib/catalogLoader.ts';
 import { Button, CopyButton, FileIcon, Menu } from './ui.tsx';
 import { useConsent } from '../lib/consent.tsx';
 
@@ -28,7 +29,7 @@ export function SearchDialog({
   onOpenChange,
   trigger,
   fallbackTrigger,
-  entries,
+  searchIndexUrl,
   path,
   navigate,
   preview,
@@ -40,7 +41,7 @@ export function SearchDialog({
   onOpenChange: (open: boolean) => void;
   trigger: RefObject<HTMLButtonElement | null>;
   fallbackTrigger: RefObject<HTMLButtonElement | null>;
-  entries: Entry[];
+  searchIndexUrl: string;
   path: string;
   navigate: (path: string) => void;
   preview: (file: Entry, anchor: HTMLButtonElement) => void;
@@ -53,16 +54,43 @@ export function SearchDialog({
   const [scope, setScope] = useState<'current' | 'global'>('current');
   const [limit, setLimit] = useState(100);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadedSearch, setLoadedSearch] = useState<{
+    url: string;
+    index: SearchIndex;
+  } | null>(null);
+  const [searchError, setSearchError] = useState(false);
+  const [searchAttempt, setSearchAttempt] = useState(0);
+  const searching = Boolean(query.trim());
+  const searchReady = loadedSearch?.url === searchIndexUrl;
   const input = useRef<HTMLInputElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   const [results, setResults] = useState<HTMLDivElement | null>(null);
   const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
   const navigating = useRef(false);
+  const entries = searchReady ? loadedSearch.index.entries : [];
   const matches = useMemo(
     () =>
-      query.trim() ? selectEntries(entries, path, query, scope, 'name') : [],
-    [entries, path, query, scope],
+      searching && searchReady
+        ? selectEntries(entries, path, query, scope, 'name')
+        : [],
+    [entries, path, query, scope, searching, searchReady],
   );
+
+  useEffect(() => {
+    if (!searching || searchReady) return;
+    let active = true;
+    setSearchError(false);
+    void loadSearchIndex(searchIndexUrl)
+      .then((index) => {
+        if (active) setLoadedSearch({ url: searchIndexUrl, index });
+      })
+      .catch(() => {
+        if (active) setSearchError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [searching, searchReady, searchIndexUrl, searchAttempt]);
 
   useEffect(() => {
     setLimit(100);
@@ -211,9 +239,24 @@ export function SearchDialog({
               ref={setResults}
             >
               <div className="search-results-header" aria-live="polite">
-                {matches.length} {t('results')}
+                {searchReady && `${matches.length} ${t('results')}`}
               </div>
-              {matches.length ? (
+              {!searchReady ? (
+                <div
+                  className="search-empty"
+                  role={searchError ? 'alert' : 'status'}
+                >
+                  <p>{searchError ? t('loadFailed') : t('loading')}</p>
+                  {searchError && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => setSearchAttempt((value) => value + 1)}
+                    >
+                      {t('retry')}
+                    </Button>
+                  )}
+                </div>
+              ) : matches.length ? (
                 <ul
                   className="search-result-list"
                   onKeyDown={(event) => {

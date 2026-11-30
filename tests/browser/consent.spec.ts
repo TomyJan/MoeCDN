@@ -162,7 +162,7 @@ test('其他标签页确认或清除记录时同步更新，失效后关闭高�
 });
 
 test('资源索引不可用时条款及联系入口仍可独立阅读', async ({ page }) => {
-  await page.route('**/_moecdn/catalog.json', (route) =>
+  await page.route('**/_moecdn/catalog/root.json', (route) =>
     route.fulfill({ status: 503, body: 'Unavailable' }),
   );
   await page.goto('/privacy/');

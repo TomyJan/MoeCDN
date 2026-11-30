@@ -210,3 +210,29 @@ test('保留查询关闭重开搜索后，仍能自动续载', async ({ page }) 
   });
   await expect(page.locator('.search-result')).toHaveCount(200);
 });
+
+test('普通浏览只加载当前目录，搜索首次触发后复用版本化全站索引', async ({
+  page,
+}) => {
+  const searchRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/_moecdn/search/'))
+      searchRequests.push(new URL(request.url()).pathname);
+  });
+  await page.goto('/lib/');
+  await expect(page.locator('#rows')).toContainText('jquery');
+  await expect.poll(() => searchRequests.length).toBe(0);
+
+  await page.getByRole('button', { name: '搜索', exact: true }).click();
+  await page.locator('#query').fill('jquery.js');
+  await expect(page.locator('#search-results')).toContainText('3.6.0');
+  expect(searchRequests).toHaveLength(1);
+  expect(searchRequests[0]).toMatch(/^\/_moecdn\/search\/[a-f0-9]{64}\.json$/);
+
+  await page.locator('#query').fill('3.6.0');
+  await expect(page.locator('#search-results')).toContainText('jquery.js');
+  await page.getByRole('button', { name: '当前目录' }).click();
+  await page.getByRole('menuitemradio', { name: '全站', exact: true }).click();
+  await expect(page.locator('#search-results')).toContainText('jquery.js');
+  expect(searchRequests).toHaveLength(1);
+});

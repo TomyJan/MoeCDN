@@ -29,13 +29,15 @@ test('当前目录 README 渲染在列表后，目录导航和原文件可用且
     readme.getByRole('heading', { name: '预览测试目录', exact: true }),
   ).toBeVisible();
   await expect(page.locator('#rows')).not.toContainText('README.md');
-  const catalog = await (await request.get('/_moecdn/catalog.json')).json();
+  const catalog = await (
+    await request.get('/_moecdn/catalog/test/index.json')
+  ).json();
   expect(
     catalog.entries.some((file: { name: string }) =>
       /^readme\.md$/i.test(file.name),
     ),
   ).toBe(false);
-  expect(catalog.readmes['test/'][0].path).toBe('test/README.md');
+  expect(catalog.readmes[0].path).toBe('test/README.md');
   expect((await request.get('/test/README.md')).ok()).toBe(true);
   await expect(readme.locator('img')).toHaveAttribute(
     'src',

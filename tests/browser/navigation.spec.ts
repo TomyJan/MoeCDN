@@ -106,7 +106,7 @@ test('目录数据加载期间打开抽屉并切换到桌面，加载后不残�
   const response = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route('**/_moecdn/catalog.json', async (route) => {
+  await page.route('**/_moecdn/catalog/root.json', async (route) => {
     await response;
     await route.continue();
   });

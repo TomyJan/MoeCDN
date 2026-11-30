@@ -11,6 +11,17 @@ export interface Entry {
   iconLight?: string;
   hashes?: Partial<Record<HashAlgorithm, Digest>>;
 }
+export type ManifestEntry = Omit<Entry, 'hashes'>;
+export interface DirectoryManifest {
+  path: string;
+  entries: ManifestEntry[];
+  readmes: ManifestEntry[];
+  revision: string;
+  searchIndexUrl: string;
+}
+export interface SearchIndex {
+  entries: ManifestEntry[];
+}
 export interface Catalog {
   entries: Entry[];
   readmes?: Record<string, Entry[]>;

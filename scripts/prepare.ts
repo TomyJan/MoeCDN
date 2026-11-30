@@ -1,7 +1,10 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
-import { gzipSync } from 'node:zlib';
-import { createIndex } from './indexer.ts';
+import {
+  createDirectoryManifests,
+  createIndex,
+  createSearchIndex,
+} from './indexer.ts';
 import type { Catalog, Entry } from '../src/lib/types.ts';
 import { resolveFileIcons } from './icons.ts';
 import { hashShardName } from '../src/lib/hashIndex.ts';
@@ -88,12 +91,31 @@ export async function prepare(): Promise<Catalog> {
   );
   await cp('src/assets/favicon.ico', 'public/favicon.ico');
   await cp('data/history.json', 'public/_moecdn/history.json');
-  const catalogJson = JSON.stringify(catalog);
-  await writeFile('public/_moecdn/catalog.json', catalogJson);
-  await writeFile(
-    'public/_moecdn/catalog.json.gz',
-    gzipSync(catalogJson, { level: 9 }),
+  const readmeEntries = Object.values(readmes).flat();
+  const searchIndex = createSearchIndex(entries);
+  const manifests = createDirectoryManifests(
+    entries,
+    readmeEntries,
+    revision,
+    searchIndex.url,
   );
+  await rm('public/_moecdn/catalog', { recursive: true, force: true });
+  await rm('public/_moecdn/search', { recursive: true, force: true });
+  await rm('public/_moecdn/catalog.json', { force: true });
+  await rm('public/_moecdn/catalog.json.gz', { force: true });
+  await mkdir('public/_moecdn/search', { recursive: true });
+  await writeFile(
+    `public${searchIndex.url}`,
+    JSON.stringify(searchIndex.index),
+  );
+  for (const [path, manifest] of manifests) {
+    const segments = path.split('/').filter(Boolean);
+    const output = segments.length
+      ? `public/_moecdn/catalog/${segments.join('/')}/index.json`
+      : 'public/_moecdn/catalog/root.json';
+    await mkdir(output.slice(0, output.lastIndexOf('/')), { recursive: true });
+    await writeFile(output, JSON.stringify(manifest));
+  }
   await Promise.all(
     [...icons].map((name) =>
       cp(

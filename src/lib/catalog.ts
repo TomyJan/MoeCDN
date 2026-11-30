@@ -2,6 +2,12 @@ import type { Entry, Sort } from './types.ts';
 export function resourceUrl(path: string) {
   return '/' + path.split('/').map(encodeURIComponent).join('/');
 }
+export function directoryManifestUrl(path: string) {
+  const segments = path.split('/').filter(Boolean).map(encodeURIComponent);
+  return segments.length
+    ? `/_moecdn/catalog/${segments.join('/')}/index.json`
+    : '/_moecdn/catalog/root.json';
+}
 export function readDirectoryPath(path: string): string | null {
   try {
     if (path.startsWith('//') || /%2f|%5c/i.test(path)) return null;

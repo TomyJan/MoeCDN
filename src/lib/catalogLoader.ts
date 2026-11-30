@@ -1,29 +1,66 @@
-import type { Catalog } from './types.ts';
+import type { DirectoryManifest, SearchIndex } from './types.ts';
+import { directoryManifestUrl } from './catalog.ts';
 
-async function fetchJson(signal?: AbortSignal): Promise<Catalog> {
-  const response = await fetch('/_moecdn/catalog.json', {
-    cache: 'no-cache',
-    signal,
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return (await response.json()) as Catalog;
+type Json = DirectoryManifest | SearchIndex;
+const loaded = new Map<string, Promise<Json>>();
+
+function loadJson<T extends Json>(
+  url: string,
+  cache: RequestCache,
+): Promise<T> {
+  let request = loaded.get(url);
+  if (!request) {
+    request = fetch(url, { cache }).then(async (response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return (await response.json()) as T;
+    });
+    loaded.set(url, request);
+    void request.catch(() => loaded.delete(url));
+  }
+  return request as Promise<T>;
 }
 
-export async function loadCatalog(signal?: AbortSignal): Promise<Catalog> {
-  if (typeof DecompressionStream === 'undefined') return fetchJson(signal);
+function forCaller<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted)
+    return Promise.reject(
+      signal.reason ||
+        new DOMException('The operation was aborted', 'AbortError'),
+    );
+  return new Promise((resolve, reject) => {
+    const abort = () =>
+      reject(
+        signal.reason ||
+          new DOMException('The operation was aborted', 'AbortError'),
+      );
+    signal.addEventListener('abort', abort, { once: true });
+    const settle = () => signal.removeEventListener('abort', abort);
+    promise.then(
+      (value) => {
+        settle();
+        resolve(value);
+      },
+      (error: unknown) => {
+        settle();
+        reject(error);
+      },
+    );
+  });
+}
 
-  try {
-    const response = await fetch('/_moecdn/catalog.json.gz', {
-      cache: 'no-cache',
-      signal,
-    });
-    if (!response.ok) return fetchJson(signal);
-    if (!response.body) throw new Error('Compressed catalog response is empty');
+export function loadDirectoryManifest(
+  path: string,
+  signal?: AbortSignal,
+): Promise<DirectoryManifest> {
+  return forCaller(
+    loadJson<DirectoryManifest>(directoryManifestUrl(path), 'no-cache'),
+    signal,
+  );
+}
 
-    const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
-    return JSON.parse(await new Response(stream).text()) as Catalog;
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    return fetchJson(signal);
-  }
+export function loadSearchIndex(
+  url: string,
+  signal?: AbortSignal,
+): Promise<SearchIndex> {
+  return forCaller(loadJson<SearchIndex>(url, 'force-cache'), signal);
 }

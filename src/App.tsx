@@ -11,7 +11,7 @@ import {
   SearchX,
   Sun,
 } from 'lucide-react';
-import type { Catalog, Entry, Language, Theme } from './lib/types.ts';
+import type { DirectoryManifest, Entry, Language, Theme } from './lib/types.ts';
 import {
   formatSize,
   readDirectoryPath,
@@ -19,7 +19,7 @@ import {
   selectEntries,
 } from './lib/catalog.ts';
 import { loadFileHashes } from './lib/hashIndex.ts';
-import { loadCatalog } from './lib/catalogLoader.ts';
+import { loadDirectoryManifest } from './lib/catalogLoader.ts';
 import { translator } from './lib/i18n.ts';
 import {
   Button,
@@ -60,9 +60,10 @@ export function App() {
   const { accepted } = useConsent();
   const header = useRef<HTMLElement>(null);
   const compactLinks = useCompactNavigation(header);
-  const [catalog, setCatalog] = useState<Catalog | null>(null),
+  const [catalog, setCatalog] = useState<DirectoryManifest | null>(null),
     [error, setError] = useState(false),
-    [attempt, setAttempt] = useState(0);
+    [attempt, setAttempt] = useState(0),
+    [notFound, setNotFound] = useState(false);
   const [lang, setLang] = useState<Language>(() =>
     preferences().lang === 'en' ? 'en' : 'zh-CN',
   );
@@ -82,8 +83,21 @@ export function App() {
     setLimit,
     navigate: navigateHistory,
   } = useDirectoryHistory(
-    Boolean(catalog) ||
-      legalPageKind(readDirectoryPath(location.pathname)) !== null,
+    (() => {
+      const route = readDirectoryPath(location.pathname);
+      const normalizedRoute =
+        route === null || route === ''
+          ? route
+          : route.endsWith('/')
+            ? route
+            : route + '/';
+      const special =
+        normalizedRoute === 'history/' ||
+        legalPageKind(normalizedRoute) !== null;
+      return Boolean(
+        catalog && catalog.path === (special ? '' : normalizedRoute || ''),
+      );
+    })(),
   );
   const [expandedDirectories, setExpandedDirectories] = useState(
     new Set<string>(),
@@ -101,9 +115,9 @@ export function App() {
     navTrigger = useRef<HTMLButtonElement>(null),
     searchTrigger = useRef<HTMLButtonElement>(null),
     previewTrigger = useRef<HTMLButtonElement | null>(null),
+    restoreSortFocus = useRef(false),
     direction = useRef(1);
-  const t = translator(lang),
-    entries = catalog?.entries;
+  const t = translator(lang);
   useEffect(() => {
     if (!accepted) {
       setPreview(null);
@@ -134,20 +148,14 @@ export function App() {
     }
   }, [lang, theme, scheme]);
   useEffect(() => {
-    const abort = new AbortController();
-    void loadCatalog(abort.signal)
-      .then((data) => {
-        if (!Array.isArray(data.entries)) throw new Error('Invalid catalog');
-        setCatalog(data);
-        setError(false);
-      })
-      .catch(() => {
-        if (!abort.signal.aborted) setError(true);
-      });
-    return () => abort.abort();
-  }, [attempt]);
-  useEffect(() => {
     const pop = () => {
+      const active = document.activeElement;
+      restoreSortFocus.current = Boolean(
+        restoreSortFocus.current ||
+        (active instanceof HTMLElement &&
+          (active.matches('.sort-trigger') ||
+            active.closest('.sort-menu, .sort-submenu'))),
+      );
       direction.current = -1;
       setSearchOpen(false);
       setPreview(null);
@@ -155,7 +163,9 @@ export function App() {
       setMobileNav(false);
     };
     addEventListener('popstate', pop);
-    return () => removeEventListener('popstate', pop);
+    return () => {
+      removeEventListener('popstate', pop);
+    };
   }, []);
   useEffect(() => {
     if (!copy?.closing) return;
@@ -244,13 +254,55 @@ export function App() {
   }, [normalized]);
   const isHistory = normalized === 'history/';
   const legalKind = legalPageKind(normalized);
-  const readme = catalog?.readmes?.[normalized || '']?.[0];
+  const manifestPath = isHistory || legalKind ? '' : normalized || '';
+  const currentCatalog = catalog?.path === manifestPath ? catalog : null;
+  const navigationCatalog =
+    currentCatalog || (notFound && catalog?.path === '' ? catalog : null);
+  const entries = currentCatalog?.entries;
+  useEffect(() => {
+    if (!currentCatalog || !restoreSortFocus.current) return;
+    const frame = requestAnimationFrame(() => {
+      document.querySelector<HTMLButtonElement>('.sort-trigger')?.focus({
+        preventScroll: true,
+      });
+      restoreSortFocus.current = false;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [currentCatalog, path]);
+  useEffect(() => {
+    const abort = new AbortController();
+    setError(false);
+    setNotFound(false);
+    void loadDirectoryManifest(manifestPath, abort.signal)
+      .then((data) => {
+        if (data.path !== manifestPath || !Array.isArray(data.entries))
+          throw new Error('Invalid directory manifest');
+        setCatalog(data);
+        setError(false);
+      })
+      .catch((reason: unknown) => {
+        if (abort.signal.aborted) return;
+        if (reason instanceof Error && reason.message === 'HTTP 404') {
+          setNotFound(true);
+          setError(false);
+          void loadDirectoryManifest('', abort.signal)
+            .then((root) => {
+              if (!abort.signal.aborted) setCatalog(root);
+            })
+            .catch(() => {
+              if (!abort.signal.aborted) setCatalog(null);
+            });
+        } else setError(true);
+      });
+    return () => abort.abort();
+  }, [attempt, manifestPath]);
+  const readme = currentCatalog?.readmes?.[0];
   const exists =
     normalized !== null &&
     (normalized === '' ||
       isHistory ||
       legalKind !== null ||
-      entries?.some((f) => f.dir && f.path === normalized));
+      currentCatalog !== null);
   useEffect(() => {
     if (exists && path !== normalized && normalized !== null) {
       history.replaceState(history.state, '', resourceUrl(normalized));
@@ -298,6 +350,7 @@ export function App() {
     };
   }, [visible.length, limit, path, sort]);
   function navigate(next: string) {
+    restoreSortFocus.current = false;
     if (next !== normalized) {
       direction.current = next.startsWith(normalized || '') ? 1 : -1;
       navigateHistory(next);
@@ -459,7 +512,7 @@ export function App() {
             </Menu>
           </div>
         </header>
-        {!catalog && !legalKind ? (
+        {!currentCatalog && !legalKind && !notFound && normalized !== null ? (
           <main className="app-state">
             <Search />
             <p>{error ? t('loadFailed') : t('loading')}</p>
@@ -478,9 +531,11 @@ export function App() {
         ) : (
           <>
             <div
-              className={'layout' + (!catalog ? ' layout-without-sidebar' : '')}
+              className={
+                'layout' + (!navigationCatalog ? ' layout-without-sidebar' : '')
+              }
             >
-              {catalog && (
+              {navigationCatalog && (
                 <DirectorySidebar
                   open={mobileNav}
                   onOpenChange={setMobileNav}
@@ -491,7 +546,6 @@ export function App() {
                   t={t}
                 >
                   <DirectoryTree
-                    entries={catalog.entries}
                     path={normalized || ''}
                     navigate={navigate}
                     expanded={expandedDirectories}
@@ -592,7 +646,14 @@ export function App() {
                       <div id="result-count" aria-live="polite" hidden={!stats}>
                         {stats}
                       </div>
-                      <SortMenu value={sort} onChange={setSort} t={t} />
+                      <SortMenu
+                        value={sort}
+                        onChange={(value) => {
+                          restoreSortFocus.current = true;
+                          setSort(value);
+                        }}
+                        t={t}
+                      />
                     </div>
                     <table className="file-table">
                       <thead>
@@ -711,7 +772,7 @@ export function App() {
                 )}
               </main>
             </div>
-            {catalog && (
+            {navigationCatalog && (
               <SearchDialog
                 key={normalized}
                 open={searchOpen}
@@ -721,7 +782,7 @@ export function App() {
                 }}
                 trigger={searchTrigger}
                 fallbackTrigger={navTrigger}
-                entries={catalog.entries}
+                searchIndexUrl={navigationCatalog.searchIndexUrl}
                 path={isHistory || legalKind ? '' : normalized || ''}
                 navigate={navigate}
                 preview={(file, anchor) => {
@@ -740,7 +801,7 @@ export function App() {
           </>
         )}
         <PageFooter
-          revision={catalog?.revision}
+          revision={currentCatalog?.revision}
           path={normalized}
           navigate={navigate}
           t={t}

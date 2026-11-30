@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import {
   selectEntries,
   resourceUrl,
+  directoryManifestUrl,
   readDirectoryPath,
 } from '../src/lib/catalog.ts';
 import type { Entry, Sort } from '../src/lib/types.ts';
@@ -114,4 +115,15 @@ it('原始路径只编码一次，编码分隔符与畸形转义不被解释成�
   expect(readDirectoryPath('/bad%zz/')).toBe(null);
   expect(readDirectoryPath('/a%2Fb/')).toBe(null);
   expect(readDirectoryPath('//example.com/')).toBe(null);
+});
+
+it.each([
+  ['', '/_moecdn/catalog/root.json'],
+  ['lib/', '/_moecdn/catalog/lib/index.json'],
+  [
+    '中文 空格/子#%',
+    '/_moecdn/catalog/%E4%B8%AD%E6%96%87%20%E7%A9%BA%E6%A0%BC/%E5%AD%90%23%25/index.json',
+  ],
+])('目录清单路径 %s 使用稳定的安全 URL', (path, expected) => {
+  expect(directoryManifestUrl(path)).toBe(expected);
 });

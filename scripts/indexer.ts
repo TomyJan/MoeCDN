@@ -1,7 +1,13 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import type { Entry, HashAlgorithm } from '../src/lib/types.ts';
+import type {
+  DirectoryManifest,
+  Entry,
+  HashAlgorithm,
+  ManifestEntry,
+  SearchIndex,
+} from '../src/lib/types.ts';
 
 export async function createIndex(
   root: string,
@@ -68,4 +74,50 @@ export async function createIndex(
   }
   await visit('');
   return entries;
+}
+
+export function createSearchIndex(entries: Entry[]) {
+  const index: SearchIndex = {
+    entries: entries.map((file) => {
+      const entry = { ...file };
+      delete entry.hashes;
+      return entry;
+    }),
+  };
+  const digest = createHash('sha256')
+    .update(JSON.stringify(index))
+    .digest('hex');
+  return { index, url: `/_moecdn/search/${digest}.json` };
+}
+
+export function createDirectoryManifests(
+  entries: Entry[],
+  readmes: Entry[],
+  revision: string,
+  searchIndexUrl: string,
+) {
+  const directories = new Set([
+    '',
+    ...entries.filter((entry) => entry.dir).map((entry) => entry.path),
+  ]);
+  const manifests = new Map<string, DirectoryManifest>();
+  const withoutHashes = (file: Entry): ManifestEntry => {
+    const entry = { ...file };
+    delete entry.hashes;
+    return entry;
+  };
+  for (const path of directories) {
+    manifests.set(path, {
+      path,
+      entries: entries
+        .filter((entry) => entry.parent === path)
+        .map(withoutHashes),
+      readmes: readmes
+        .filter((entry) => entry.parent === path)
+        .map(withoutHashes),
+      revision,
+      searchIndexUrl,
+    });
+  }
+  return manifests;
 }

@@ -113,7 +113,7 @@ test('常见语言、别名和无扩展名文件可预览，纯文本不假装�
     ['view.ftl', '<div>${message}</div>'],
     ['lyrics.lrc', '[00:01.00]Hello'],
   ] as const;
-  await page.route('**/_moecdn/catalog.json', async (route) => {
+  await page.route('**/_moecdn/catalog/test/index.json', async (route) => {
     const response = await route.fetch();
     const catalog = await response.json();
     catalog.entries.push(

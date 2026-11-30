@@ -103,3 +103,75 @@ describe('构建真实资源索引', () => {
     );
   });
 });
+
+describe('目录清单与全站轻量搜索索引', () => {
+  it('按父目录生成只含直系条目的清单并分开放置 README', async () => {
+    const { createDirectoryManifests } = await import('../scripts/indexer.ts');
+    const entry = (path: string, parent: string, dir = false) => ({
+      name: path.split('/').filter(Boolean).at(-1)!,
+      path,
+      parent,
+      dir,
+      size: dir ? null : 3,
+      modifiedAt: '2026-01-01T00:00:00.000Z',
+      hashes: dir ? undefined : { sha256: { hex: 'secret', b64: 'secret' } },
+    });
+    const manifests = createDirectoryManifests(
+      [
+        entry('nested/', '', true),
+        entry('root.txt', ''),
+        entry('nested/child.txt', 'nested/'),
+      ],
+      [entry('README.md', ''), entry('nested/README.md', 'nested/')],
+      'revision-1',
+      '/_moecdn/search/a'.padEnd(64, 'a') + '.json',
+    );
+
+    expect(manifests.get('')?.entries.map((file) => file.path)).toEqual([
+      'nested/',
+      'root.txt',
+    ]);
+    expect(manifests.get('nested/')?.entries.map((file) => file.path)).toEqual([
+      'nested/child.txt',
+    ]);
+    expect(manifests.get('')?.readmes.map((file) => file.path)).toEqual([
+      'README.md',
+    ]);
+    expect(manifests.get('nested/')?.readmes.map((file) => file.path)).toEqual([
+      'nested/README.md',
+    ]);
+    expect(manifests.get('nested/')?.entries[0]).not.toHaveProperty('hashes');
+  });
+
+  it('搜索索引只含普通条目且 URL 随内容版本变化', async () => {
+    const { createSearchIndex } = await import('../scripts/indexer.ts');
+    const file = {
+      name: 'app.js',
+      path: 'lib/app.js',
+      parent: 'lib/',
+      dir: false,
+      size: 3,
+      modifiedAt: '2026-01-01T00:00:00.000Z',
+      icon: 'javascript',
+      hashes: { sha256: { hex: 'private-hash', b64: 'private-hash' } },
+    };
+    const first = createSearchIndex([file]);
+    const same = createSearchIndex([{ ...file }]);
+    const changed = createSearchIndex([{ ...file, size: 4 }]);
+
+    expect(first.index.entries).toEqual([
+      {
+        name: 'app.js',
+        path: 'lib/app.js',
+        parent: 'lib/',
+        dir: false,
+        size: 3,
+        modifiedAt: '2026-01-01T00:00:00.000Z',
+        icon: 'javascript',
+      },
+    ]);
+    expect(first.url).toMatch(/^\/_moecdn\/search\/[a-f0-9]{64}\.json$/);
+    expect(same.url).toBe(first.url);
+    expect(changed.url).not.toBe(first.url);
+  });
+});
