@@ -18,6 +18,7 @@ import {
   resourceUrl,
   selectEntries,
 } from './lib/catalog.ts';
+import { loadFileHashes } from './lib/hashIndex.ts';
 import { translator } from './lib/i18n.ts';
 import {
   Button,
@@ -312,12 +313,34 @@ export function App() {
   }
   function advanced(file: Entry, event: MouseEvent<HTMLButtonElement>) {
     if (!accepted) return;
+    if (copy?.file.path === file.path && !copy.closing) {
+      setCopy({ ...copy, closing: true });
+      return;
+    }
     const anchor = event.currentTarget;
-    setCopy((previous) =>
-      previous?.file.path === file.path && !previous.closing
-        ? { ...previous, closing: true }
-        : { file, anchor, serial: ++serial.current },
-    );
+    const requestSerial = ++serial.current;
+    setCopy({
+      file,
+      anchor,
+      serial: requestSerial,
+      loadingHashes: !file.hashes,
+    });
+    if (file.hashes) return;
+    void loadFileHashes(file.path)
+      .then((hashes) => {
+        setCopy((current) =>
+          current?.serial === requestSerial
+            ? { ...current, file: { ...file, hashes }, loadingHashes: false }
+            : current,
+        );
+      })
+      .catch(() => {
+        setCopy((current) =>
+          current?.serial === requestSerial
+            ? { ...current, loadingHashes: false, hashError: true }
+            : current,
+        );
+      });
   }
   const folderCount = visible.filter((f) => f.dir).length,
     fileCount = visible.length - folderCount;

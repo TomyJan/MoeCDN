@@ -10,6 +10,8 @@ export type CopyTarget = {
   anchor: HTMLElement;
   serial: number;
   closing?: boolean;
+  loadingHashes?: boolean;
+  hashError?: boolean;
 };
 export function AdvancedCopy({
   target,
@@ -81,6 +83,16 @@ export function AdvancedCopy({
           aria-label={t('advanced')}
         >
           <div className="copy-content">
+            {target.loadingHashes && (
+              <div className="copy-hash-status" role="status">
+                {t('hashLoading')}
+              </div>
+            )}
+            {target.hashError && (
+              <div className="copy-hash-status" role="alert">
+                {t('hashLoadFailed')}
+              </div>
+            )}
             <fieldset>
               <legend>{t('format')}</legend>
               <div

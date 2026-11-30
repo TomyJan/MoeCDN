@@ -1,7 +1,8 @@
 import { access, readFile, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import type { Catalog } from '../src/lib/types.ts';
+import type { Catalog, Entry } from '../src/lib/types.ts';
+import { hashShardName } from '../src/lib/hashIndex.ts';
 const catalog: Catalog = JSON.parse(
   await readFile('dist/_moecdn/catalog.json', 'utf8'),
 );
@@ -12,6 +13,7 @@ assert(
   )),
   '部署配置仅保留在仓库根目录，不应发布到 dist/',
 );
+const hashShards = new Map<string, Record<string, Entry['hashes']>>();
 for (const file of [
   ...catalog.entries,
   ...Object.values(catalog.readmes || {}).flat(),
@@ -20,10 +22,18 @@ for (const file of [
     assert((await stat('dist/' + file.path)).isDirectory());
     continue;
   }
+  const shardName = hashShardName(file.path);
+  let shard = hashShards.get(shardName);
+  if (!shard) {
+    shard = JSON.parse(
+      await readFile(`dist/_moecdn/hashes/${shardName}`, 'utf8'),
+    ) as Record<string, Entry['hashes']>;
+    hashShards.set(shardName, shard);
+  }
   const digest = createHash('sha256')
     .update(await readFile('dist/' + file.path))
     .digest('hex');
-  assert.equal(digest, file.hashes?.sha256?.hex, file.path);
+  assert.equal(digest, shard[file.path]?.sha256?.hex, file.path);
 }
 assert(
   (await readFile('dist/_moecdn/app.html', 'utf8')).includes(

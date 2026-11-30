@@ -1,8 +1,9 @@
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createIndex } from './indexer.ts';
 import type { Catalog, Entry } from '../src/lib/types.ts';
 import { resolveFileIcons } from './icons.ts';
+import { hashShardName } from '../src/lib/hashIndex.ts';
 export async function prepare(): Promise<Catalog> {
   const metadata: Record<string, { sha256: string; modifiedAt?: string }> =
     JSON.parse(
@@ -61,6 +62,15 @@ export async function prepare(): Promise<Catalog> {
     icons.add(file.icon!);
     if (file.iconLight) icons.add(file.iconLight);
   }
+  const hashShards: Record<
+    string,
+    Record<string, NonNullable<Entry['hashes']>>
+  > = {};
+  for (const file of [...entries, ...Object.values(readmes).flat()]) {
+    if (file.dir || !file.hashes) continue;
+    (hashShards[hashShardName(file.path)] ||= {})[file.path] = file.hashes;
+    delete file.hashes;
+  }
   const catalog = {
     entries,
     readmes,
@@ -68,6 +78,13 @@ export async function prepare(): Promise<Catalog> {
     builtAt: new Date().toISOString(),
   };
   await mkdir('public/_moecdn/icons', { recursive: true });
+  await rm('public/_moecdn/hashes', { recursive: true, force: true });
+  await mkdir('public/_moecdn/hashes', { recursive: true });
+  await Promise.all(
+    Object.entries(hashShards).map(([name, shard]) =>
+      writeFile(`public/_moecdn/hashes/${name}`, JSON.stringify(shard)),
+    ),
+  );
   await cp('src/assets/favicon.ico', 'public/favicon.ico');
   await cp('data/history.json', 'public/_moecdn/history.json');
   await writeFile('public/_moecdn/catalog.json', JSON.stringify(catalog));

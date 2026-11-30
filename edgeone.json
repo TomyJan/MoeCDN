@@ -25,6 +25,10 @@
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {
+      "source": "/_moecdn/hashes/*",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
       "source": "/_moecdn/app.html",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
