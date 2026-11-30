@@ -25,6 +25,13 @@
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {
+      "source": "/_moecdn/catalog.json.gz",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" },
+        { "key": "Content-Type", "value": "application/gzip" }
+      ]
+    },
+    {
       "source": "/_moecdn/hashes/*",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },

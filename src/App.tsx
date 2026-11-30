@@ -19,6 +19,7 @@ import {
   selectEntries,
 } from './lib/catalog.ts';
 import { loadFileHashes } from './lib/hashIndex.ts';
+import { loadCatalog } from './lib/catalogLoader.ts';
 import { translator } from './lib/i18n.ts';
 import {
   Button,
@@ -134,13 +135,8 @@ export function App() {
   }, [lang, theme, scheme]);
   useEffect(() => {
     const abort = new AbortController();
-    void fetch('/_moecdn/catalog.json', {
-      signal: abort.signal,
-      cache: 'no-cache',
-    })
-      .then(async (response) => {
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const data = (await response.json()) as Catalog;
+    void loadCatalog(abort.signal)
+      .then((data) => {
         if (!Array.isArray(data.entries)) throw new Error('Invalid catalog');
         setCatalog(data);
         setError(false);

@@ -1,5 +1,6 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
+import { gzipSync } from 'node:zlib';
 import { createIndex } from './indexer.ts';
 import type { Catalog, Entry } from '../src/lib/types.ts';
 import { resolveFileIcons } from './icons.ts';
@@ -87,7 +88,12 @@ export async function prepare(): Promise<Catalog> {
   );
   await cp('src/assets/favicon.ico', 'public/favicon.ico');
   await cp('data/history.json', 'public/_moecdn/history.json');
-  await writeFile('public/_moecdn/catalog.json', JSON.stringify(catalog));
+  const catalogJson = JSON.stringify(catalog);
+  await writeFile('public/_moecdn/catalog.json', catalogJson);
+  await writeFile(
+    'public/_moecdn/catalog.json.gz',
+    gzipSync(catalogJson, { level: 9 }),
+  );
   await Promise.all(
     [...icons].map((name) =>
       cp(

@@ -1,10 +1,15 @@
 import { access, readFile, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 import type { Catalog, Entry } from '../src/lib/types.ts';
 import { hashShardName } from '../src/lib/hashIndex.ts';
-const catalog: Catalog = JSON.parse(
-  await readFile('dist/_moecdn/catalog.json', 'utf8'),
+const catalogJson = await readFile('dist/_moecdn/catalog.json', 'utf8');
+const catalog: Catalog = JSON.parse(catalogJson);
+assert.equal(
+  gunzipSync(await readFile('dist/_moecdn/catalog.json.gz')).toString('utf8'),
+  catalogJson,
+  'gzip 索引必须与 JSON 回退索引一致',
 );
 assert(
   !(await access('dist/edgeone.json').then(
