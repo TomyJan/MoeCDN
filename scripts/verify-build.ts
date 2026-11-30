@@ -1,4 +1,4 @@
-import { access, readFile, stat } from 'node:fs/promises';
+import { access, readFile, readdir, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import type {
@@ -22,7 +22,41 @@ assert.equal(root.path, '');
 assert.equal(root.searchIndexUrl.startsWith('/_moecdn/search/'), true);
 assert.equal(await exists('dist/_moecdn/catalog.json'), false);
 assert.equal(await exists('dist/_moecdn/catalog.json.gz'), false);
+assert(
+  (await stat('dist/favicon.ico')).size <= 4096,
+  '站点图标应保留多尺寸并控制在 4 KB 内',
+);
 
+assert(
+  (await readdir('dist/_moecdn/assets')).some((file) =>
+    /^Preview-.+\.js$/.test(file),
+  ),
+  '预览代码必须在用户打开预览时再加载',
+);
+assert(
+  (await readdir('dist/_moecdn/assets')).some((file) =>
+    /^SearchDialog-.+\.js$/.test(file),
+  ),
+  '搜索弹窗代码必须在用户首次打开搜索时再加载',
+);
+assert(
+  (await readdir('dist/_moecdn/assets')).some((file) =>
+    /^AdvancedCopy-.+\.js$/.test(file),
+  ),
+  '高级复制代码必须在用户首次使用时再加载',
+);
+assert(
+  (await readdir('dist/_moecdn/assets')).some((file) =>
+    /^HistoryPage-.+\.js$/.test(file),
+  ),
+  '更新历史代码必须在访问页面时再加载',
+);
+assert(
+  (await readdir('dist/_moecdn/assets')).some((file) =>
+    /^LegalPage-.+\.js$/.test(file),
+  ),
+  '法律页面代码必须在访问页面时再加载',
+);
 const directories = new Set<string>();
 const manifests = new Map<string, DirectoryManifest>();
 const entries: ManifestEntry[] = [];
@@ -109,6 +143,30 @@ assert(
 assert(
   (await readFile('dist/_moecdn/app.html', 'utf8')).includes(
     '/_moecdn/assets/',
+  ),
+);
+const shell = await readFile('dist/index.html', 'utf8');
+assert.match(shell, /href="\/_moecdn\/catalog\/root\.json"/);
+assert.doesNotMatch(shell, /catalog\.json\.gz/);
+assert.doesNotMatch(
+  shell,
+  /web-static\/public\/font\/misans\/misans\/700\.css/,
+);
+assert.equal(
+  await readFile('dist/robots.txt', 'utf8'),
+  'User-agent: *\nAllow: /\n',
+);
+const assetFiles = await import('node:fs/promises').then(({ readdir }) =>
+  readdir('dist/_moecdn/assets'),
+);
+const css = await Promise.all(
+  assetFiles
+    .filter((file) => file.endsWith('.css'))
+    .map((file) => readFile(`dist/_moecdn/assets/${file}`, 'utf8')),
+);
+assert(
+  css.some((file) =>
+    /\.readme-body a\{[^}]*text-decoration:underline/.test(file),
   ),
 );
 for (const path of ['terms', 'privacy']) {

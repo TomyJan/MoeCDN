@@ -1403,8 +1403,12 @@
 .readme-body li + li {
   margin-top: 4px;
 }
+.readme-body :is(b, strong) {
+  font-weight: 600;
+}
 .readme-body a {
   color: var(--accent);
+  text-decoration: underline;
   text-underline-offset: 3px;
 }
 .readme-body a:hover {

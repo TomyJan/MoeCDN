@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react';
 import {
   ArrowUp,
   ChevronRight,
@@ -30,20 +38,41 @@ import {
 } from './components/ui.tsx';
 import { DirectoryTree } from './components/DirectoryTree.tsx';
 import { DirectorySidebar } from './components/DirectorySidebar.tsx';
-import { AdvancedCopy, type CopyTarget } from './components/AdvancedCopy.tsx';
-import { Preview } from './components/Preview.tsx';
-import { HistoryPage } from './components/HistoryPage.tsx';
+import type { CopyTarget } from './components/AdvancedCopy.tsx';
 import { SortMenu } from './components/SortMenu.tsx';
-import { SearchDialog } from './components/SearchDialog.tsx';
 import { DirectoryReadme } from './components/DirectoryReadme.tsx';
 import { useCompactNavigation } from './lib/useCompactNavigation.ts';
 import { useDirectoryHistory } from './lib/useDirectoryHistory.ts';
 import { legalPageKind } from './lib/legal.ts';
 import { useConsent } from './lib/consent.tsx';
-import { LegalPage } from './components/LegalPage.tsx';
 import { ConsentNotice } from './components/ConsentNotice.tsx';
 import { PageFooter } from './components/PageFooter.tsx';
 
+const HistoryPage = lazy(() =>
+  import('./components/HistoryPage.tsx').then(({ HistoryPage }) => ({
+    default: HistoryPage,
+  })),
+);
+const LegalPage = lazy(() =>
+  import('./components/LegalPage.tsx').then(({ LegalPage }) => ({
+    default: LegalPage,
+  })),
+);
+const Preview = lazy(() =>
+  import('./components/Preview.tsx').then(({ Preview }) => ({
+    default: Preview,
+  })),
+);
+const AdvancedCopy = lazy(() =>
+  import('./components/AdvancedCopy.tsx').then(({ AdvancedCopy }) => ({
+    default: AdvancedCopy,
+  })),
+);
+const SearchDialog = lazy(() =>
+  import('./components/SearchDialog.tsx').then(({ SearchDialog }) => ({
+    default: SearchDialog,
+  })),
+);
 function preferences(): { lang?: Language; theme?: Theme } {
   try {
     const saved: unknown = JSON.parse(
@@ -102,7 +131,8 @@ export function App() {
   const [expandedDirectories, setExpandedDirectories] = useState(
     new Set<string>(),
   );
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false),
+    [searchLoaded, setSearchLoaded] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [preview, setPreview] = useState<Entry | null>(null),
     [copy, setCopy] = useState<CopyTarget | null>(null);
@@ -230,6 +260,7 @@ export function App() {
         !(event.target as HTMLElement).isContentEditable
       ) {
         event.preventDefault();
+        setSearchLoaded(true);
         setSearchOpen(true);
         setCopy(null);
         setMobileNav(false);
@@ -403,14 +434,16 @@ export function App() {
   const segments = (normalized || '').split('/').filter(Boolean);
   const popup =
     accepted && copy ? (
-      <AdvancedCopy
-        key={copy.serial}
-        target={copy}
-        close={() =>
-          setCopy((value) => (value ? { ...value, closing: true } : null))
-        }
-        t={t}
-      />
+      <Suspense fallback={null}>
+        <AdvancedCopy
+          key={copy.serial}
+          target={copy}
+          close={() =>
+            setCopy((value) => (value ? { ...value, closing: true } : null))
+          }
+          t={t}
+        />
+      </Suspense>
     ) : null;
   const popupInPreview = Boolean(copy?.anchor.closest('#preview-dialog'));
   const popupInSearch = Boolean(copy?.anchor.closest('#search-dialog'));
@@ -601,14 +634,30 @@ export function App() {
                     </Button>
                   </div>
                 ) : isHistory ? (
-                  <HistoryPage t={t} />
+                  <Suspense
+                    fallback={
+                      <div className="app-state" role="status">
+                        {t('loading')}
+                      </div>
+                    }
+                  >
+                    <HistoryPage t={t} />
+                  </Suspense>
                 ) : legalKind ? (
-                  <LegalPage
-                    kind={legalKind}
-                    lang={lang}
-                    navigate={navigate}
-                    t={t}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="app-state" role="status">
+                        {t('loading')}
+                      </div>
+                    }
+                  >
+                    <LegalPage
+                      kind={legalKind}
+                      lang={lang}
+                      navigate={navigate}
+                      t={t}
+                    />
+                  </Suspense>
                 ) : (
                   <>
                     <div className="heading">
@@ -636,6 +685,7 @@ export function App() {
                         title={t('searchTitle')}
                         onClick={() => {
                           setCopy(null);
+                          setSearchLoaded(true);
                           setSearchOpen(true);
                         }}
                       >
@@ -772,31 +822,33 @@ export function App() {
                 )}
               </main>
             </div>
-            {navigationCatalog && (
-              <SearchDialog
-                key={normalized}
-                open={searchOpen}
-                onOpenChange={(open) => {
-                  setSearchOpen(open);
-                  if (!open) setCopy(null);
-                }}
-                trigger={searchTrigger}
-                fallbackTrigger={navTrigger}
-                searchIndexUrl={navigationCatalog.searchIndexUrl}
-                path={isHistory || legalKind ? '' : normalized || ''}
-                navigate={navigate}
-                preview={(file, anchor) => {
-                  if (!accepted) return;
-                  previewTrigger.current = anchor;
-                  setCopy(null);
-                  setPreview(file);
-                  setPreviewOpen(true);
-                }}
-                advanced={advanced}
-                t={t}
-              >
-                {popupInSearch && popup}
-              </SearchDialog>
+            {navigationCatalog && searchLoaded && (
+              <Suspense fallback={null}>
+                <SearchDialog
+                  key={normalized}
+                  open={searchOpen}
+                  onOpenChange={(open) => {
+                    setSearchOpen(open);
+                    if (!open) setCopy(null);
+                  }}
+                  trigger={searchTrigger}
+                  fallbackTrigger={navTrigger}
+                  searchIndexUrl={navigationCatalog.searchIndexUrl}
+                  path={isHistory || legalKind ? '' : normalized || ''}
+                  navigate={navigate}
+                  preview={(file, anchor) => {
+                    if (!accepted) return;
+                    previewTrigger.current = anchor;
+                    setCopy(null);
+                    setPreview(file);
+                    setPreviewOpen(true);
+                  }}
+                  advanced={advanced}
+                  t={t}
+                >
+                  {popupInSearch && popup}
+                </SearchDialog>
+              </Suspense>
             )}
           </>
         )}
@@ -808,26 +860,28 @@ export function App() {
         />
         <ConsentNotice navigate={navigate} t={t} />
         {accepted && preview && (
-          <Preview
-            key={preview.path}
-            file={preview}
-            open={previewOpen}
-            t={t}
-            lang={lang}
-            theme={scheme}
-            restoreFocus={() => {
-              if (previewTrigger.current?.isConnected)
-                previewTrigger.current.focus();
-              else searchTrigger.current?.focus();
-            }}
-            close={() => {
-              setPreviewOpen(false);
-              setCopy(null);
-            }}
-            advanced={advanced}
-          >
-            {popupInPreview && popup}
-          </Preview>
+          <Suspense fallback={null}>
+            <Preview
+              key={preview.path}
+              file={preview}
+              open={previewOpen}
+              t={t}
+              lang={lang}
+              theme={scheme}
+              restoreFocus={() => {
+                if (previewTrigger.current?.isConnected)
+                  previewTrigger.current.focus();
+                else searchTrigger.current?.focus();
+              }}
+              close={() => {
+                setPreviewOpen(false);
+                setCopy(null);
+              }}
+              advanced={advanced}
+            >
+              {popupInPreview && popup}
+            </Preview>
+          </Suspense>
         )}
         {!popupInPreview && !popupInSearch && popup}
         <Button

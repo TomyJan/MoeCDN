@@ -5,6 +5,7 @@ const catalog = await prepare();
 await build();
 const shell = await readFile('dist/index.html', 'utf8');
 await writeFile('dist/_moecdn/app.html', shell);
+await cp('data/robots.txt', 'dist/robots.txt');
 for (const f of [
   ...catalog.entries,
   ...Object.values(catalog.readmes || {}).flat(),
