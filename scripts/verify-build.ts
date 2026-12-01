@@ -185,7 +185,7 @@ assert.match(
 );
 assert.match(
   await readFile('dist/index.html', 'utf8'),
-  /moecdn\.module-recovery/,
+  /__moecdn_recover/,
   '入口需要能从旧版本模块缓存失败中恢复',
 );
 const assetFiles = await import('node:fs/promises').then(({ readdir }) =>
