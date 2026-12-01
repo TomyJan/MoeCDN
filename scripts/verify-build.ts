@@ -154,7 +154,34 @@ assert.doesNotMatch(
 );
 assert.equal(
   await readFile('dist/robots.txt', 'utf8'),
-  'User-agent: *\nAllow: /\n',
+  'User-agent: *\nAllow: /\nSitemap: https://cdn.amoe.cc/sitemap.xml\n',
+);
+const sitemap = await readFile('dist/sitemap.xml', 'utf8');
+assert.match(sitemap, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
+assert.doesNotMatch(
+  sitemap,
+  /<loc>https:\/\/cdn\.amoe\.cc\/sitemap\.xml<\/loc>/,
+);
+assert.match(sitemap, /<loc>https:\/\/cdn\.amoe\.cc\/<\/loc>/);
+assert.match(sitemap, /<loc>https:\/\/cdn\.amoe\.cc\/history\/<\/loc>/);
+assert.match(sitemap, /<loc>https:\/\/cdn\.amoe\.cc\/terms\/<\/loc>/);
+assert.match(sitemap, /<loc>https:\/\/cdn\.amoe\.cc\/privacy\/<\/loc>/);
+assert.doesNotMatch(sitemap, /https:\/\/cdn\.vov\.moe/);
+assert(
+  (sitemap.match(/<url>/g) || []).length <= 50_000,
+  'sitemap 不得超过协议规定的 URL 数量',
+);
+const llms = await readFile('dist/llms.txt', 'utf8');
+assert.match(llms, /^# MoeCDN/m);
+assert.match(llms, /Base URL: https:\/\/cdn\.amoe\.cc\//);
+assert.match(llms, /\[根目录清单\]\(\/_moecdn\/catalog\/root\.json\)/);
+assert.match(llms, /\[用户协议\]\(\/terms\/\)/);
+assert.match(llms, /\[隐私政策\]\(\/privacy\/\)/);
+assert.match(llms, /robots\.txt 不表达资源授权或训练许可/);
+assert.match(await readFile('dist/index.html', 'utf8'), /"@type": "WebSite"/);
+assert.match(
+  await readFile('dist/index.html', 'utf8'),
+  /rel="describedby" href="\/llms\.txt"/,
 );
 const assetFiles = await import('node:fs/promises').then(({ readdir }) =>
   readdir('dist/_moecdn/assets'),

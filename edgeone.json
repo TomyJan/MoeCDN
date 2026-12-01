@@ -17,6 +17,18 @@
       ]
     },
     {
+      "source": "/robots.txt",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
+      "source": "/sitemap.xml",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
+      "source": "/llms.txt",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
       "source": "/_moecdn/history.json",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },

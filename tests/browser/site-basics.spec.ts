@@ -16,4 +16,20 @@ test('robots.txt 返回真实的纯文本规则', async ({ request }) => {
   expect(response.status()).toBe(200);
   expect(response.headers()['content-type']).toContain('text/plain');
   await expect(response.text()).resolves.toContain('User-agent: *');
+  await expect(response.text()).resolves.toContain(
+    'Sitemap: https://cdn.amoe.cc/sitemap.xml',
+  );
+});
+
+test('提供正确类型的站点地图与 LLM 入口', async ({ request }) => {
+  const [sitemap, llms] = await Promise.all([
+    request.get('/sitemap.xml'),
+    request.get('/llms.txt'),
+  ]);
+  expect(sitemap.status()).toBe(200);
+  expect(sitemap.headers()['content-type']).toContain('application/xml');
+  await expect(sitemap.text()).resolves.toContain('<urlset');
+  expect(llms.status()).toBe(200);
+  expect(llms.headers()['content-type']).toContain('text/plain');
+  await expect(llms.text()).resolves.toMatch(/^# MoeCDN/m);
 });

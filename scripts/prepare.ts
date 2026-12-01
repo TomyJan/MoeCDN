@@ -8,6 +8,7 @@ import {
 import type { Catalog, Entry } from '../src/lib/types.ts';
 import { resolveFileIcons } from './icons.ts';
 import { hashShardName } from '../src/lib/hashIndex.ts';
+import { buildCrawlerFiles } from './crawlerFiles.ts';
 export async function prepare(): Promise<Catalog> {
   const metadata: Record<string, { sha256: string; modifiedAt?: string }> =
     JSON.parse(
@@ -81,6 +82,9 @@ export async function prepare(): Promise<Catalog> {
     revision,
     builtAt: new Date().toISOString(),
   };
+  await mkdir('public', { recursive: true });
+  for (const [name, contents] of Object.entries(buildCrawlerFiles(catalog)))
+    await writeFile(`public/${name}`, contents);
   await mkdir('public/_moecdn/icons', { recursive: true });
   await rm('public/_moecdn/hashes', { recursive: true, force: true });
   await mkdir('public/_moecdn/hashes', { recursive: true });

@@ -14,6 +14,7 @@ beforeAll(async () => {
   await mkdir(join(root, 'dist/_moecdn'), { recursive: true });
   await writeFile(join(root, 'dist/_moecdn/app.html'), 'DIRECTORY APP');
   await writeFile(join(root, 'dist/asset.txt'), 'PUBLIC ASSET');
+  await writeFile(join(root, 'dist/sitemap.xml'), '<urlset />');
   for (const name of ['中文', 'hash#', 'percent%'])
     await mkdir(join(root, 'dist', name));
   const module = pathToFileURL(resolve('scripts/server.ts')).href;
@@ -55,6 +56,13 @@ it('本地服务仍可按原内容读取公开资源', async () => {
   const response = await fetch(origin + '/asset.txt');
   expect(response.status).toBe(200);
   expect(await response.text()).toBe('PUBLIC ASSET');
+});
+
+it('本地预览按 XML MIME 类型返回站点地图', async () => {
+  const response = await fetch(origin + '/sitemap.xml');
+  expect(response.status).toBe(200);
+  expect(response.headers.get('content-type')).toContain('application/xml');
+  expect(await response.text()).toBe('<urlset />');
 });
 
 it('目录链接不能公开根目录外或隐藏文件，也不能交给后续静态中间件', async () => {

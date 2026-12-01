@@ -29,7 +29,15 @@ export async function createIndex(
         throw new Error('edgeone.json 仅在仓库根目录维护，请移出资源目录。');
       if (
         !parent &&
-        ['_moecdn', 'history', 'terms', 'privacy'].includes(child.name)
+        [
+          '_moecdn',
+          'history',
+          'terms',
+          'privacy',
+          'robots.txt',
+          'sitemap.xml',
+          'llms.txt',
+        ].includes(child.name.toLowerCase())
       )
         throw new Error(
           `资源目录 ${child.name} 为程序保留，请重命名该资源目录。`,

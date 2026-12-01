@@ -4,8 +4,8 @@
 
 ## 构建流程
 
-1. [prepare.ts](../scripts/prepare.ts) 调用 [indexer.ts](../scripts/indexer.ts) 扫描 `resources/`，生成目录、文件摘要、时间、README 关联和图标信息，写入 `public/_moecdn/catalog.json`。索引结构见 [types.ts](../src/lib/types.ts)。
-2. 准备阶段同时复制更新历史、图标、站点图标、PDF 支持文件及相关许可到 `public/`。
+1. [prepare.ts](../scripts/prepare.ts) 调用 [indexer.ts](../scripts/indexer.ts) 扫描 `resources/`，生成分目录清单、全站搜索索引、文件摘要、时间、README 关联和图标信息。索引结构见 [types.ts](../src/lib/types.ts)。
+2. 准备阶段根据真实目录清单生成根目录的 `robots.txt`、`sitemap.xml` 和 `llms.txt`，并准备更新历史、图标、站点图标、PDF 支持文件及相关许可。
 3. [build.ts](../scripts/build.ts) 执行 Vite 构建，生成 `dist/_moecdn/app.html`，再按原字节复制资源，为没有原生 `index.html` 的目录及独立页面补齐入口。
 4. [edgeone.json](../edgeone.json) 将目录 URL 重写到应用入口；显式文件 URL 直接提供原文件。部署规则、保留路径和资源时间规则见[部署说明](deployment.md)。
 
