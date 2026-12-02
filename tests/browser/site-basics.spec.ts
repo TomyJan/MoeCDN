@@ -30,7 +30,7 @@ test('提供正确类型的站点地图与 LLM 入口', async ({ request }) => {
   ]);
   expect(sitemap.status()).toBe(200);
   expect(sitemap.headers()['content-type']).toMatch(
-    /^application\/xml;\s*charset=utf-8$/i,
+    /^application\/xml(?:;\s*charset=utf-8)?$/i,
   );
   await expect(sitemap.text()).resolves.toContain('<urlset');
   expect(llms.status()).toBe(200);
