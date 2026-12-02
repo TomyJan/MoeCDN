@@ -54,11 +54,18 @@ const catalog: Catalog = {
 };
 
 describe('crawler root files', () => {
-  it('keeps robots policy open and points to the canonical sitemap', () => {
+  it('keeps crawling allowed, documents crawler groups and links the canonical sitemap', () => {
     const files = buildCrawlerFiles(catalog);
-    expect(files['robots.txt']).toBe(
-      'User-agent: *\nAllow: /\nSitemap: https://cdn.amoe.cc/sitemap.xml\n',
+    expect(files['robots.txt']).toContain('User-agent: *\nAllow: /');
+    expect(files['robots.txt']).toContain(
+      'User-agent: OAI-SearchBot\nAllow: /',
     );
+    expect(files['robots.txt']).toContain('User-agent: GPTBot\nAllow: /');
+    expect(files['robots.txt']).toContain('User-agent: ChatGPT-User\nAllow: /');
+    expect(files['robots.txt']).toContain(
+      'Sitemap: https://cdn.amoe.cc/sitemap.xml',
+    );
+    expect(files['robots.txt']).not.toMatch(/^Disallow:/m);
   });
 
   it('generates a sitemap from directory routes and readable pages only', () => {

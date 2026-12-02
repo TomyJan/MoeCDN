@@ -152,10 +152,13 @@ assert.doesNotMatch(
   shell,
   /web-static\/public\/font\/misans\/misans\/700\.css/,
 );
-assert.equal(
-  await readFile('dist/robots.txt', 'utf8'),
-  'User-agent: *\nAllow: /\nSitemap: https://cdn.amoe.cc/sitemap.xml\n',
-);
+const robots = await readFile('dist/robots.txt', 'utf8');
+assert.match(robots, /^User-agent: \*\nAllow: \/$/m);
+assert.match(robots, /^User-agent: OAI-SearchBot\nAllow: \/$/m);
+assert.match(robots, /^User-agent: GPTBot\nAllow: \/$/m);
+assert.match(robots, /^User-agent: ChatGPT-User\nAllow: \/$/m);
+assert.doesNotMatch(robots, /^Disallow:/m);
+assert.match(robots, /^Sitemap: https:\/\/cdn\.amoe\.cc\/sitemap\.xml$/m);
 const sitemap = await readFile('dist/sitemap.xml', 'utf8');
 assert.match(sitemap, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
 assert.doesNotMatch(
@@ -183,6 +186,22 @@ assert.match(
   await readFile('dist/index.html', 'utf8'),
   /rel="describedby" href="\/llms\.txt"/,
 );
+const edgeone = JSON.parse(await readFile('edgeone.json', 'utf8')) as {
+  headers: { source: string; headers: { key: string; value: string }[] }[];
+};
+for (const [path, contentType] of [
+  ['/robots.txt', 'text/plain; charset=utf-8'],
+  ['/sitemap.xml', 'application/xml; charset=utf-8'],
+  ['/llms.txt', 'text/plain; charset=utf-8'],
+]) {
+  const rule = edgeone.headers.find((item) => item.source === path);
+  assert(
+    rule?.headers.some(
+      (header) => header.key === 'Content-Type' && header.value === contentType,
+    ),
+    `${path} 必须显式设置 ${contentType}`,
+  );
+}
 const assetFiles = await import('node:fs/promises').then(({ readdir }) =>
   readdir('dist/_moecdn/assets'),
 );

@@ -25,7 +25,7 @@ GitHub Actions 只检查并保存构建产物，不持有发布凭据。平台�
 
 站点更新历史维护在 `data/history.json`，每项包含 `date`、可选 `note` 和 `changes` 数组；`changes` 中的条目支持行内 Markdown，`note` 按纯文本显示。构建发布到 `/_moecdn/history.json`，访问 `/history/` 查看独立页面。仅记录重要更新；资源变动保留相对路径，避免记录逐项开发过程。站点图标源文件为 `src/assets/favicon.ico`，发布在 `/favicon.ico`，不进入资源列表。
 
-`prepare.ts` 从当前资源索引生成根目录的 `robots.txt`、`sitemap.xml` 和 `llms.txt`，开发环境和生产构建共用。robots 继续允许公开抓取并声明规范站点 `https://cdn.amoe.cc/sitemap.xml`；站点地图列出目录路由及 HTML、Markdown 文档，不枚举二进制资源；`llms.txt` 指向资源说明、机器可读目录清单和站点政策。新增根级资源名与这三个入口冲突时，索引构建会失败。根配置为这三个随版本更新的文件设置 `no-cache`。
+`prepare.ts` 从当前资源索引生成根目录的 `robots.txt`、`sitemap.xml` 和 `llms.txt`，开发环境和生产构建共用。robots 按搜索索引、训练和用户触发读取分别列出爬虫组，并延续允许公开抓取的策略；站点地图列出目录路由及 HTML、Markdown 文档，不枚举二进制资源；`llms.txt` 指向资源说明、机器可读目录清单和站点政策。EdgeOne 为三个文件显式设置 UTF-8 的 `Content-Type`，并按部署版本重新验证。新增根级资源名与这三个入口冲突时，索引构建会失败。
 
 `public/` 是生成目录，不能手动维护；`dist/` 也是生成目录，每次构建清空并重新生成。程序源码、设计归档、锁文件和资源元数据均不进入网站资源列表。
 
