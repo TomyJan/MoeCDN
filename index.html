@@ -19,49 +19,6 @@
       }
     </script>
     <link rel="describedby" href="/llms.txt" />
-    <script>
-      (() => {
-        const recoveryKey = 'moecdn.module-recovery';
-        addEventListener(
-          'error',
-          (event) => {
-            const script = event.target;
-            if (
-              !(script instanceof HTMLScriptElement) ||
-              script.type !== 'module' ||
-              !script.src
-            )
-              return;
-            let recovered = false;
-            try {
-              recovered = sessionStorage.getItem(recoveryKey) === '1';
-              if (!recovered) sessionStorage.setItem(recoveryKey, '1');
-            } catch {
-              /* 存储不可用时仍允许一次刷新。 */
-            }
-            if (!recovered) location.reload();
-          },
-          true,
-        );
-        addEventListener(
-          'load',
-          (event) => {
-            const script = event.target;
-            if (
-              script instanceof HTMLScriptElement &&
-              script.type === 'module'
-            ) {
-              try {
-                sessionStorage.removeItem(recoveryKey);
-              } catch {
-                /* 存储不可用时无需清理。 */
-              }
-            }
-          },
-          true,
-        );
-      })();
-    </script>
     <link rel="icon" href="/favicon.ico" />
     <link
       rel="preload"
