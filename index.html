@@ -21,9 +21,7 @@
     <link rel="describedby" href="/llms.txt" />
     <script>
       (() => {
-        const recoveryParam = '__moecdn_recover';
-        const recoveryUrl = new URL(location.href);
-        const recovering = recoveryUrl.searchParams.has(recoveryParam);
+        const recoveryKey = 'moecdn.module-recovery';
         addEventListener(
           'error',
           (event) => {
@@ -34,31 +32,34 @@
               !script.src
             )
               return;
-            if (!recovering) {
-              recoveryUrl.searchParams.set(
-                recoveryParam,
-                Date.now().toString(),
-              );
-              location.replace(recoveryUrl.href);
+            let recovered = false;
+            try {
+              recovered = sessionStorage.getItem(recoveryKey) === '1';
+              if (!recovered) sessionStorage.setItem(recoveryKey, '1');
+            } catch {
+              /* 存储不可用时仍允许一次刷新。 */
+            }
+            if (!recovered) location.reload();
+          },
+          true,
+        );
+        addEventListener(
+          'load',
+          (event) => {
+            const script = event.target;
+            if (
+              script instanceof HTMLScriptElement &&
+              script.type === 'module'
+            ) {
+              try {
+                sessionStorage.removeItem(recoveryKey);
+              } catch {
+                /* 存储不可用时无需清理。 */
+              }
             }
           },
           true,
         );
-        if (recovering) {
-          document.addEventListener(
-            'DOMContentLoaded',
-            () => {
-              requestAnimationFrame(() =>
-                requestAnimationFrame(() => {
-                  if (!document.querySelector('#app')) return;
-                  recoveryUrl.searchParams.delete(recoveryParam);
-                  history.replaceState(history.state, '', recoveryUrl.href);
-                }),
-              );
-            },
-            { once: true },
-          );
-        }
       })();
     </script>
     <link rel="icon" href="/favicon.ico" />
