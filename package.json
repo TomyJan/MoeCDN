@@ -48,7 +48,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "eslint": "10.16.0",
     "lightningcss": "1.33.0",
-    "material-icon-theme": "5.40.0",
+    "material-icon-theme": "5.41.0",
     "prettier": "3.10.2",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",
