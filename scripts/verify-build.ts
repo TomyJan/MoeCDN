@@ -189,6 +189,15 @@ assert.match(
 const edgeone = JSON.parse(await readFile('edgeone.json', 'utf8')) as {
   headers: { source: string; headers: { key: string; value: string }[] }[];
 };
+for (const path of ['/', '/*/']) {
+  const rule = edgeone.headers.find((item) => item.source === path);
+  assert(
+    rule?.headers.some(
+      (header) => header.key === 'Cache-Control' && header.value === 'no-cache',
+    ),
+    `${path} 必须禁止缓存入口 HTML`,
+  );
+}
 for (const [path, contentType] of [
   ['/robots.txt', 'text/plain; charset=utf-8'],
   ['/sitemap.xml', 'application/xml; charset=utf-8'],
