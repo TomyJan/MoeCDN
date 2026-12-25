@@ -16,6 +16,6 @@ pnpm dev
 - [当前架构](docs/architecture.md)与[部署及资源维护](docs/deployment.md)
 - 更新历史维护在 [data/history.json](data/history.json)，网站页脚提供独立历史页面入口。
 - [设计归档](design/README.md)与[冻结 HTML 原型](design/prototype/README.md)，仅供原型参考。
-- [legacy 分支](https://github.com/TomyJan/MoeCDN/tree/legacy)：2026 年 10 月 28 日以前使用的 h5ai 旧站归档。
+- [legacy 分支](https://github.com/TomyJans/MoeCDN/tree/legacy)：2026 年 10 月 28 日以前使用的 h5ai 旧站归档。
 
 沿用 [MPL-2.0](LICENSE) 许可证；原型内的第三方素材和依赖见 [来源说明](design/ASSETS.md)。

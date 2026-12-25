@@ -171,7 +171,7 @@ test('资源索引不可用时条款及联系入口仍可独立阅读', async ({
   ).toBeVisible();
   await expect(
     page.locator(
-      '.legal-page a[href="https://github.com/TomyJan/MoeCDN/issues"]',
+      '.legal-page a[href="https://github.com/TomyJans/MoeCDN/issues"]',
     ),
   ).toBeVisible();
   await page

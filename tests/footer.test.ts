@@ -17,7 +17,7 @@ describe('页脚版本', () => {
     );
 
     expect(html).toContain(
-      `href="https://github.com/TomyJan/MoeCDN/commit/${revision}"`,
+      `href="https://github.com/TomyJans/MoeCDN/commit/${revision}"`,
     );
     expect(html).toContain('>1234567</a>');
   });

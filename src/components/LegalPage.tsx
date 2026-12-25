@@ -66,7 +66,7 @@ export function LegalPage({
           <h2>{t('contactUs')}</h2>
           <p>{document.contact}</p>
           <a
-            href="https://github.com/TomyJan/MoeCDN/issues"
+            href="https://github.com/TomyJans/MoeCDN/issues"
             target="_blank"
             rel="noopener"
           >

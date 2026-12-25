@@ -15,7 +15,7 @@ export function PageFooter({
   return (
     <footer className="page-footer">
       <a
-        href="https://github.com/TomyJan/MoeCDN"
+        href="https://github.com/TomyJans/MoeCDN"
         target="_blank"
         rel="noopener"
       >
@@ -26,7 +26,7 @@ export function PageFooter({
           {' '}
           <a
             className="commit-link"
-            href={'https://github.com/TomyJan/MoeCDN/commit/' + revision}
+            href={'https://github.com/TomyJans/MoeCDN/commit/' + revision}
             target="_blank"
             rel="noopener"
           >
